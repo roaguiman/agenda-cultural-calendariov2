@@ -23,7 +23,7 @@
     background:var(--bg);
     color:var(--text);
   }
-  .wrap{max-width:1100px;margin:0 auto;padding:14px;position:relative;}
+  .wrap{max-width:1100px;margin:0 auto;padding:8px;position:relative;}
 
   /* En desktop el calendario ocupa el 100% del contenedor, sin scroll horizontal */
   .calendar-scroll{width:100%;}
@@ -32,18 +32,21 @@
   /* ---- Toolbar ---- */
   .toolbar{
     display:flex;align-items:center;justify-content:space-between;
-    margin-bottom:12px;flex-wrap:wrap;gap:10px;
+    margin-bottom:6px;flex-wrap:wrap;gap:8px;
   }
-  .month-label{font-size:18px;font-weight:600;letter-spacing:.3px;}
+  .left-group{display:flex;align-items:center;gap:8px;}
+  .month-label{font-size:14px;font-weight:600;letter-spacing:.2px;}
+  .nav-btns{display:flex;gap:4px;}
   .nav-btns button{
     border:1px solid var(--border);background:var(--card);
-    border-radius:6px;width:30px;height:30px;cursor:pointer;font-size:15px;
-    color:var(--text);
+    border-radius:5px;width:24px;height:24px;cursor:pointer;font-size:13px;
+    color:var(--text);padding:0;
   }
+  .nav-btns button#todayBtn{width:auto;padding:0 8px;font-size:11px;}
   .nav-btns button:hover{background:#eee;}
-  .legend{display:flex;gap:12px;font-size:12px;color:var(--text-muted);}
-  .legend span{display:inline-flex;align-items:center;gap:5px;}
-  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;}
+  .legend{display:flex;gap:10px;font-size:11px;color:var(--text-muted);}
+  .legend span{display:inline-flex;align-items:center;gap:4px;}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
 
   /* ---- Grid ---- */
   .grid{
@@ -53,22 +56,22 @@
   }
   .dow{
     background:#2a2f45;color:#fff;text-align:center;
-    font-size:10px;font-weight:600;letter-spacing:.5px;
-    padding:6px 0;text-transform:uppercase;
+    font-size:9px;font-weight:600;letter-spacing:.4px;
+    padding:4px 0;text-transform:uppercase;
   }
   .cell{
-    background:var(--card);min-height:74px;padding:5px;min-width:0;
+    background:var(--card);min-height:64px;padding:4px;min-width:0;
     display:flex;flex-direction:column;gap:3px;overflow:hidden;cursor:pointer;
   }
   .cell.empty{background:#faf9f5;cursor:default;}
-  .daynum{font-size:11px;color:var(--text-muted);font-weight:600;}
+  .daynum{font-size:10px;color:var(--text-muted);font-weight:600;}
   .cell.today .daynum{
     color:#fff;background:var(--text);border-radius:50%;
-    width:18px;height:18px;display:flex;align-items:center;justify-content:center;
+    width:16px;height:16px;display:flex;align-items:center;justify-content:center;
   }
   .evt{
     display:block;width:100%;max-width:100%;min-width:0;
-    font-size:10px;line-height:1.25;padding:2px 4px;border-radius:4px;
+    font-size:9px;line-height:1.2;padding:2px 4px;border-radius:3px;
     color:#fff;cursor:pointer;overflow:hidden;text-overflow:ellipsis;
     white-space:nowrap;
   }
@@ -135,12 +138,14 @@
 <div class="wrap">
 
   <div class="toolbar">
-    <div class="nav-btns">
-      <button id="prevBtn">&#8249;</button>
-      <button id="todayBtn" style="width:auto;padding:0 10px;">Hoy</button>
-      <button id="nextBtn">&#8250;</button>
+    <div class="left-group">
+      <div class="nav-btns">
+        <button id="prevBtn">&#8249;</button>
+        <button id="todayBtn">Hoy</button>
+        <button id="nextBtn">&#8250;</button>
+      </div>
+      <div class="month-label" id="monthLabel"></div>
     </div>
-    <div class="month-label" id="monthLabel"></div>
     <div class="legend">
       <span><span class="dot" style="background:var(--utpl)"></span>UTPL</span>
       <span><span class="dot" style="background:var(--unl)"></span>UNL</span>
@@ -218,8 +223,51 @@ const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto"
 let current = new Date(2026,7,1);
 let eventos = [];
 
+const LAYER_URL = "https://services9.arcgis.com/2YA05qh4jhRDhuXH/arcgis/rest/services/survey123_086922573ce448be93a9466ab971f64c/FeatureServer/0";
+
+const LUGAR_LABELS = {
+  "Teatro Bolívar": "Teatro Bolívar",
+  "Centro Cultural Alfredo Mora Re": "Centro Cultural Alfredo Mora Reyes",
+  "Casona Universitaria": "Casona Universitaria",
+  "Teatro Benjamín Carrión": "Teatro Benjamín Carrión",
+  "Campus UTPL": "Campus UTPL",
+  "Campus UNL": "Campus UNL",
+  "Campus UIDE": "Campus UIDE",
+  "Espacio Público": "Espacio Público",
+  "other": "Otro"
+};
+
 async function loadEvents(){
-  return EVENTOS_EJEMPLO;
+  try{
+    const url = LAYER_URL + "/query?where=1=1&outFields=*&f=json";
+    const res = await fetch(url);
+    const data = await res.json();
+    if(!data.features) return EVENTOS_EJEMPLO;
+
+    return data.features.map(f=>{
+      const a = f.attributes;
+      const fechaMs = a.fecha_y_hora_de_ejecuci_n;
+      const fecha = fechaMs ? new Date(fechaMs) : new Date();
+      const hora = fechaMs ? fecha.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"}) : "";
+
+      let lugar = LUGAR_LABELS[a.lugar_infraestructura] || a.lugar_infraestructura || "";
+      if((a.lugar_infraestructura === "other" || a.lugar_infraestructura === "Espacio Público") && a.si_seleccion_otro_especifique_e){
+        lugar = a.si_seleccion_otro_especifique_e;
+      }
+
+      return {
+        titulo: a.nombre_del_evento || "(Sin título)",
+        fecha: fecha,
+        hora: hora,
+        universidad: a.field_13 || "",
+        lugar: lugar,
+        descripcion: a.formato_del_evento ? ("Formato: " + a.formato_del_evento) : ""
+      };
+    });
+  }catch(err){
+    console.error("Error cargando eventos reales, usando ejemplo:", err);
+    return EVENTOS_EJEMPLO;
+  }
 }
 
 function sameDay(a,b){
@@ -367,9 +415,17 @@ document.getElementById("todayBtn").onclick = ()=>{
 (async function init(){
   renderDow();
   eventos = await loadEvents();
+
+  if(eventos.length > 0){
+    const hoy = new Date();
+    const ordenados = [...eventos].sort((a,b)=> a.fecha - b.fecha);
+    const proximo = ordenados.find(e => e.fecha >= hoy) || ordenados[0];
+    current = new Date(proximo.fecha.getFullYear(), proximo.fecha.getMonth(), 1);
+  }
+
   renderCalendar();
   document.getElementById("statusMsg").textContent =
-    "Mostrando " + eventos.length + " eventos de ejemplo. Conecta tu capa real editando loadEvents() en el código.";
+    "Mostrando " + eventos.length + " eventos.";
 })();
 </script>
 </body>
